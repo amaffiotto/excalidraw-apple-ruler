@@ -30,11 +30,11 @@ Floating Apple Notes-style ruler for Excalidraw canvases with multi-touch rotati
 
 1. Install the **BRAT** community plugin.
 2. Open **Settings → BRAT → Add Beta plugin**.
-3. Enter `https://github.com/tuo-username/excalidraw-apple-ruler` and click **Add Plugin**.
+3. Enter `https://github.com/amaffiotto/excalidraw-apple-ruler` and click **Add Plugin**.
 
 ### Manual installation
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/tuo-username/excalidraw-apple-ruler/releases/latest).
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/amaffiotto/excalidraw-apple-ruler/releases/latest).
 2. Place them inside `<Vault>/.obsidian/plugins/excalidraw-apple-ruler/`.
 3. Reload and enable the plugin in **Settings → Community plugins**.
 
