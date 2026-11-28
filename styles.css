@@ -1,3 +1,7 @@
+.excalidraw-apple-ruler-container-relative {
+	position: relative;
+}
+
 .excalidraw-apple-ruler-host {
 	position: absolute;
 	inset: 0;
@@ -8,6 +12,10 @@
 	-webkit-touch-callout: none;
 	-webkit-user-select: none;
 	user-select: none;
+}
+
+.excalidraw-apple-ruler-host .is-hidden {
+	display: none;
 }
 
 .excalidraw-apple-ruler-preview {
@@ -52,6 +60,14 @@
 	pointer-events: auto;
 	touch-action: none;
 	cursor: crosshair;
+}
+
+.excalidraw-apple-ruler-edge-top {
+	top: 0;
+}
+
+.excalidraw-apple-ruler-edge-bottom {
+	bottom: 0;
 }
 
 .excalidraw-apple-ruler-body {

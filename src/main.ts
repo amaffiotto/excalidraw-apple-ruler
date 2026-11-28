@@ -1,4 +1,12 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting, WorkspaceLeaf } from "obsidian";
+import {
+	App,
+	Notice,
+	Plugin,
+	PluginSettingTab,
+	Setting,
+	SettingDefinitionItem,
+	WorkspaceLeaf,
+} from "obsidian";
 
 type RulerUnit = "cm" | "in" | "px";
 type RoughnessMode = "architect" | "artist" | "cartoonist" | "inherit";
@@ -102,15 +110,18 @@ function formatAngle(deg: number): number {
 }
 
 function createRulerSvgIcon(): SVGSVGElement {
-	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-	svg.setAttribute("viewBox", "0 0 24 24");
-	svg.setAttribute("width", "18");
-	svg.setAttribute("height", "18");
-	svg.setAttribute("fill", "none");
-	svg.setAttribute("stroke", "currentColor");
-	svg.setAttribute("stroke-width", "1.8");
-	svg.setAttribute("stroke-linecap", "round");
-	svg.setAttribute("stroke-linejoin", "round");
+	const svg = createSvg("svg", {
+		attr: {
+			viewBox: "0 0 24 24",
+			width: "18",
+			height: "18",
+			fill: "none",
+			stroke: "currentColor",
+			"stroke-width": "1.8",
+			"stroke-linecap": "round",
+			"stroke-linejoin": "round",
+		},
+	});
 
 	const paths = [
 		"M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z",
@@ -120,9 +131,7 @@ function createRulerSvgIcon(): SVGSVGElement {
 		"m17.5 15.5 2-2",
 	];
 	for (const d of paths) {
-		const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-		p.setAttribute("d", d);
-		svg.appendChild(p);
+		svg.createSvg("path", { attr: { d } });
 	}
 	return svg;
 }
@@ -159,6 +168,7 @@ class RulerOverlayController {
 	private ticksCanvas: HTMLCanvasElement;
 	private previewLine: SVGLineElement;
 	private lengthLabel: HTMLDivElement;
+	private addedRelativePosition = false;
 
 	// Capture-phase pinch/zoom guards so rotating the ruler with 2 fingers never zooms Excalidraw or iPadOS Safari
 	private boundBlockContainerTouch: (e: Event) => void;
@@ -192,30 +202,34 @@ class RulerOverlayController {
 			}
 		}
 
-		this.hostEl = document.createElement("div");
-		this.hostEl.addClass("excalidraw-apple-ruler-host");
+		this.hostEl = createDiv({ cls: "excalidraw-apple-ruler-host" });
 
-		const previewSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-		previewSvg.setAttribute("class", "excalidraw-apple-ruler-preview");
-		this.previewLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
-		this.previewLine.setAttribute("stroke-linecap", "round");
-		this.previewLine.style.display = "none";
-		previewSvg.appendChild(this.previewLine);
-		this.hostEl.appendChild(previewSvg);
+		const previewSvg = this.hostEl.createSvg("svg", {
+			cls: "excalidraw-apple-ruler-preview",
+		});
+		this.previewLine = previewSvg.createSvg("line", {
+			cls: "is-hidden",
+			attr: { "stroke-linecap": "round" },
+		});
 
-		this.lengthLabel = this.hostEl.createDiv({ cls: "excalidraw-apple-ruler-length" });
-		this.lengthLabel.style.display = "none";
+		this.lengthLabel = this.hostEl.createDiv({
+			cls: ["excalidraw-apple-ruler-length", "is-hidden"],
+		});
 
 		this.assemblyEl = this.hostEl.createDiv({ cls: "excalidraw-apple-ruler-assembly" });
-		this.assemblyEl.style.width = `${RULER_LENGTH}px`;
-		this.assemblyEl.style.height = `${settings.rulerThickness + settings.edgeSnapDistance * 2}px`;
+		this.assemblyEl.setCssProps({
+			width: `${RULER_LENGTH}px`,
+			height: `${settings.rulerThickness + settings.edgeSnapDistance * 2}px`,
+		});
 
 		const topEdgeZone = this.createEdgeZone("top");
 		const bottomEdgeZone = this.createEdgeZone("bottom");
 
 		this.bodyEl = this.assemblyEl.createDiv({ cls: "excalidraw-apple-ruler-body" });
-		this.bodyEl.style.top = `${settings.edgeSnapDistance}px`;
-		this.bodyEl.style.height = `${settings.rulerThickness}px`;
+		this.bodyEl.setCssProps({
+			top: `${settings.edgeSnapDistance}px`,
+			height: `${settings.rulerThickness}px`,
+		});
 
 		this.ticksCanvas = this.bodyEl.createEl("canvas", { cls: "excalidraw-apple-ruler-ticks" });
 		this.ticksCanvas.width = RULER_LENGTH;
@@ -227,7 +241,7 @@ class RulerOverlayController {
 			attr: { type: "button", title: "Tap to select an exact angle" },
 		});
 		if (!settings.showAngleDial) {
-			this.dialBtn.style.display = "none";
+			this.dialBtn.addClass("is-hidden");
 		}
 		this.dialBtn.addEventListener("pointerdown", (e) => {
 			e.stopPropagation();
@@ -301,7 +315,8 @@ class RulerOverlayController {
 		});
 
 		if (window.getComputedStyle(this.container).position === "static") {
-			this.container.style.position = "relative";
+			this.container.addClass("excalidraw-apple-ruler-container-relative");
+			this.addedRelativePosition = true;
 		}
 		this.container.appendChild(this.hostEl);
 		this.drawTicks();
@@ -316,6 +331,9 @@ class RulerOverlayController {
 		this.container.removeEventListener("gesturechange", this.boundBlockContainerTouch, true);
 		this.container.removeEventListener("gestureend", this.boundBlockContainerTouch, true);
 		this.container.removeEventListener("wheel", this.boundBlockContainerWheel, true);
+		if (this.addedRelativePosition) {
+			this.container.removeClass("excalidraw-apple-ruler-container-relative");
+		}
 		this.hostEl.remove();
 	}
 
@@ -339,8 +357,10 @@ class RulerOverlayController {
 			this.pose.cy > rect.height * 0.58
 				? Math.max(20, this.pose.cy - this.settings.rulerThickness / 2 - 190)
 				: Math.min(rect.height - 200, this.pose.cy + this.settings.rulerThickness / 2 + 14);
-		popover.style.left = `${left - 124}px`;
-		popover.style.top = `${top}px`;
+		popover.setCssProps({
+			left: `${left - 124}px`,
+			top: `${top}px`,
+		});
 
 		popover.addEventListener("pointerdown", (e) => e.stopPropagation());
 		popover.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
@@ -416,14 +436,17 @@ class RulerOverlayController {
 	}
 
 	private createEdgeZone(edge: "top" | "bottom"): HTMLDivElement {
-		const zone = document.createElement("div");
-		zone.addClass("excalidraw-apple-ruler-edge");
-		zone.style.height = `${this.settings.edgeSnapDistance + 12}px`;
-		if (edge === "top") {
-			zone.style.top = "0px";
-		} else {
-			zone.style.bottom = "0px";
-		}
+		const zone = createDiv({
+			cls: [
+				"excalidraw-apple-ruler-edge",
+				edge === "top"
+					? "excalidraw-apple-ruler-edge-top"
+					: "excalidraw-apple-ruler-edge-bottom",
+			],
+		});
+		zone.setCssProps({
+			height: `${this.settings.edgeSnapDistance + 12}px`,
+		});
 		return zone;
 	}
 
@@ -456,7 +479,7 @@ class RulerOverlayController {
 	private drawTicks(): void {
 		const dark = this.isDarkTheme();
 		this.hostEl.toggleClass("is-dark-ruler", dark);
-		this.bodyEl.style.opacity = String(this.settings.rulerOpacity);
+		this.bodyEl.setCssProps({ opacity: String(this.settings.rulerOpacity) });
 
 		const ctx = this.ticksCanvas.getContext("2d");
 		if (!ctx) return;
@@ -501,12 +524,16 @@ class RulerOverlayController {
 
 	private updatePose(snapped: boolean): void {
 		const totalH = this.settings.rulerThickness + this.settings.edgeSnapDistance * 2;
-		this.assemblyEl.style.transform = `translate(${this.pose.cx - RULER_LENGTH / 2}px, ${
-			this.pose.cy - totalH / 2
-		}px) rotate(${this.pose.angleDeg}deg)`;
+		this.assemblyEl.setCssProps({
+			transform: `translate(${this.pose.cx - RULER_LENGTH / 2}px, ${
+				this.pose.cy - totalH / 2
+			}px) rotate(${this.pose.angleDeg}deg)`,
+		});
 
 		this.dialBtn.setText(`${formatAngle(this.pose.angleDeg)}°`);
-		this.dialBtn.style.transform = `rotate(${-this.pose.angleDeg}deg)`;
+		this.dialBtn.setCssProps({
+			transform: `rotate(${-this.pose.angleDeg}deg)`,
+		});
 		this.dialBtn.toggleClass("is-snapped", snapped);
 
 		if (this.settings.rememberPosition) {
@@ -600,7 +627,7 @@ class RulerOverlayController {
 		this.previewLine.setAttribute("stroke", strokeColor);
 		this.previewLine.setAttribute("stroke-width", String(visualWidth));
 		this.previewLine.setAttribute("stroke-opacity", String(this.activeStroke.opacity / 100));
-		this.previewLine.style.display = "block";
+		this.previewLine.classList.remove("is-hidden");
 	}
 
 	private moveStroke(e: PointerEvent): void {
@@ -621,9 +648,11 @@ class RulerOverlayController {
 				projected.y - this.activeStroke.startPt.y
 			);
 			this.lengthLabel.setText(this.formatLength(dist));
-			this.lengthLabel.style.left = `${projected.x}px`;
-			this.lengthLabel.style.top = `${projected.y}px`;
-			this.lengthLabel.style.display = dist > 6 ? "block" : "none";
+			this.lengthLabel.setCssProps({
+				left: `${projected.x}px`,
+				top: `${projected.y}px`,
+			});
+			this.lengthLabel.toggleClass("is-hidden", dist <= 6);
 		}
 	}
 
@@ -633,8 +662,8 @@ class RulerOverlayController {
 
 		const finished = this.activeStroke;
 		this.activeStroke = null;
-		this.previewLine.style.display = "none";
-		this.lengthLabel.style.display = "none";
+		this.previewLine.classList.add("is-hidden");
+		this.lengthLabel.addClass("is-hidden");
 
 		const dist = Math.hypot(
 			finished.endPt.x - finished.startPt.x,
@@ -755,8 +784,8 @@ class RulerOverlayController {
 		zone.addEventListener("pointercancel", (e) => {
 			if (this.activeStroke && e.pointerId === this.activeStroke.pointerId) {
 				this.activeStroke = null;
-				this.previewLine.style.display = "none";
-				this.lengthLabel.style.display = "none";
+				this.previewLine.classList.add("is-hidden");
+				this.lengthLabel.addClass("is-hidden");
 			}
 			if (this.activeTouches.has(e.pointerId)) {
 				this.activeTouches.delete(e.pointerId);
@@ -880,7 +909,8 @@ export default class ExcalidrawAppleRulerPlugin extends Plugin {
 	}
 
 	async loadSettings(): Promise<void> {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		const loaded = (await this.loadData()) as Partial<AppleRulerSettings> | null;
+		this.settings = { ...DEFAULT_SETTINGS, ...(loaded ?? {}) };
 	}
 
 	async saveSettings(): Promise<void> {
@@ -929,16 +959,17 @@ export default class ExcalidrawAppleRulerPlugin extends Plugin {
 
 		if (!freedrawAnchor) return;
 
-		const btn = document.createElement("button");
-		btn.type = "button";
-		btn.className = `ToolIcon ToolIcon_type_button ${TOOLBAR_BTN_CLASS}`;
-		btn.setAttribute("aria-label", "Toggle floating ruler");
-		btn.setAttribute("title", "Toggle Apple Pencil ruler");
+		const btn = createEl("button", {
+			cls: ["ToolIcon", "ToolIcon_type_button", TOOLBAR_BTN_CLASS],
+			attr: {
+				type: "button",
+				"aria-label": "Toggle floating ruler",
+				title: "Toggle Apple Pencil ruler",
+			},
+		});
 
-		const iconWrap = document.createElement("div");
-		iconWrap.className = "ToolIcon__icon";
+		const iconWrap = btn.createDiv({ cls: "ToolIcon__icon" });
 		iconWrap.appendChild(createRulerSvgIcon());
-		btn.appendChild(iconWrap);
 
 		btn.addEventListener("pointerdown", (e) => e.stopPropagation());
 		btn.addEventListener("click", (e) => {
@@ -1016,6 +1047,159 @@ class AppleRulerSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		return [
+			{
+				type: "group",
+				heading: "Ruler appearance and snapping",
+				items: [
+					{
+						name: "Show ruler button next to Pen in Excalidraw toolbar",
+						desc: "Automatically dock a quick toggle button beside the Freedraw Pen tool.",
+						control: {
+							type: "toggle",
+							key: "showInExcalidrawToolbar",
+							defaultValue: DEFAULT_SETTINGS.showInExcalidrawToolbar,
+						},
+					},
+					{
+						name: "Measurement unit",
+						desc: "Scale used for tick marks and live line length readouts.",
+						control: {
+							type: "dropdown",
+							key: "unit",
+							defaultValue: DEFAULT_SETTINGS.unit,
+							options: {
+								cm: "Centimeters (cm)",
+								in: "Inches (in)",
+								px: "Pixels (px)",
+							},
+						},
+					},
+					{
+						name: "Magnetic angle snap",
+						desc: "Snap to crisp angle increments while rotating with two fingers.",
+						control: {
+							type: "dropdown",
+							key: "angleSnapIncrement",
+							defaultValue: String(DEFAULT_SETTINGS.angleSnapIncrement),
+							options: {
+								"0": "Off",
+								"5": "Every 5°",
+								"15": "Every 15°",
+								"45": "Every 45°",
+							},
+						},
+					},
+					{
+						name: "Apple Pencil edge snap distance",
+						desc: "Distance in pixels from the ruler edge that magnetically catches strokes.",
+						control: {
+							type: "slider",
+							key: "edgeSnapDistance",
+							defaultValue: DEFAULT_SETTINGS.edgeSnapDistance,
+							min: 12,
+							max: 48,
+							step: 2,
+						},
+					},
+					{
+						name: "Draw with Apple Pencil only",
+						desc: "Ignore finger strokes near the ruler on iPad so multi-touch only moves and rotates.",
+						control: {
+							type: "toggle",
+							key: "penOnlyDraw",
+							defaultValue: DEFAULT_SETTINGS.penOnlyDraw,
+						},
+					},
+					{
+						name: "Show live length readout",
+						desc: "Display segment length next to the pencil tip while drawing along the edge.",
+						control: {
+							type: "toggle",
+							key: "showLiveLength",
+							defaultValue: DEFAULT_SETTINGS.showLiveLength,
+						},
+					},
+					{
+						name: "Excalidraw line roughness",
+						desc: "Choose whether ruler lines render cleanly or inherit Excalidraw roughness.",
+						control: {
+							type: "dropdown",
+							key: "roughnessMode",
+							defaultValue: DEFAULT_SETTINGS.roughnessMode,
+							options: {
+								architect: "Architect (0)",
+								artist: "Artist (1)",
+								cartoonist: "Cartoonist (2)",
+								inherit: "Inherit active Excalidraw style",
+							},
+						},
+					},
+				],
+			},
+		];
+	}
+
+	getControlValue(key: string): unknown {
+		switch (key) {
+			case "showInExcalidrawToolbar":
+				return this.plugin.settings.showInExcalidrawToolbar;
+			case "unit":
+				return this.plugin.settings.unit;
+			case "angleSnapIncrement":
+				return String(this.plugin.settings.angleSnapIncrement);
+			case "edgeSnapDistance":
+				return this.plugin.settings.edgeSnapDistance;
+			case "penOnlyDraw":
+				return this.plugin.settings.penOnlyDraw;
+			case "showLiveLength":
+				return this.plugin.settings.showLiveLength;
+			case "roughnessMode":
+				return this.plugin.settings.roughnessMode;
+			default:
+				return undefined;
+		}
+	}
+
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		switch (key) {
+			case "showInExcalidrawToolbar":
+				this.plugin.settings.showInExcalidrawToolbar = Boolean(value);
+				break;
+			case "unit":
+				if (value === "cm" || value === "in" || value === "px") {
+					this.plugin.settings.unit = value;
+				}
+				break;
+			case "angleSnapIncrement":
+				this.plugin.settings.angleSnapIncrement = Number(value);
+				break;
+			case "edgeSnapDistance":
+				this.plugin.settings.edgeSnapDistance = Number(value);
+				break;
+			case "penOnlyDraw":
+				this.plugin.settings.penOnlyDraw = Boolean(value);
+				break;
+			case "showLiveLength":
+				this.plugin.settings.showLiveLength = Boolean(value);
+				break;
+			case "roughnessMode":
+				if (
+					value === "architect" ||
+					value === "artist" ||
+					value === "cartoonist" ||
+					value === "inherit"
+				) {
+					this.plugin.settings.roughnessMode = value;
+				}
+				break;
+			default:
+				return;
+		}
+		await this.plugin.saveSettings();
+	}
+
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
@@ -1072,7 +1256,6 @@ class AppleRulerSettingTab extends PluginSettingTab {
 				slider
 					.setLimits(12, 48, 2)
 					.setValue(this.plugin.settings.edgeSnapDistance)
-					.setDynamicTooltip()
 					.onChange(async (value) => {
 						this.plugin.settings.edgeSnapDistance = value;
 						await this.plugin.saveSettings();
