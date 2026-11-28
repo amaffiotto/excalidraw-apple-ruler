@@ -1,0 +1,241 @@
+.excalidraw-apple-ruler-host {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	overflow: hidden;
+	z-index: 45;
+	touch-action: none;
+	-webkit-touch-callout: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.excalidraw-apple-ruler-preview {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	overflow: visible;
+}
+
+.excalidraw-apple-ruler-length {
+	position: absolute;
+	padding: 4px 9px;
+	border-radius: 6px;
+	font-family: var(--font-monospace);
+	font-size: 12px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+	pointer-events: none;
+	transform: translate(-50%, -140%);
+	white-space: nowrap;
+}
+
+.excalidraw-apple-ruler-assembly {
+	position: absolute;
+	left: 0;
+	top: 0;
+	transform-origin: 50% 50%;
+	pointer-events: none;
+	touch-action: none;
+}
+
+.excalidraw-apple-ruler-edge {
+	position: absolute;
+	left: 0;
+	right: 0;
+	pointer-events: auto;
+	touch-action: none;
+	cursor: crosshair;
+}
+
+.excalidraw-apple-ruler-body {
+	position: absolute;
+	left: 0;
+	right: 0;
+	pointer-events: auto;
+	touch-action: none;
+	cursor: grab;
+	backdrop-filter: blur(10px);
+	-webkit-backdrop-filter: blur(10px);
+	box-sizing: border-box;
+	overflow: hidden;
+	background: rgba(248, 250, 252, 0.88);
+	border-top: 1.5px solid rgba(71, 85, 105, 0.55);
+	border-bottom: 1.5px solid rgba(71, 85, 105, 0.55);
+	box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+
+.excalidraw-apple-ruler-host.is-dark-ruler .excalidraw-apple-ruler-body {
+	background: rgba(30, 41, 59, 0.88);
+	border-top-color: rgba(148, 163, 184, 0.65);
+	border-bottom-color: rgba(148, 163, 184, 0.65);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+
+.excalidraw-apple-ruler-ticks {
+	width: 100%;
+	height: 100%;
+	display: block;
+	pointer-events: none;
+}
+
+.excalidraw-apple-ruler-dial {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 46px;
+	height: 46px;
+	margin-left: -23px;
+	margin-top: -23px;
+	padding: 0;
+	border-radius: 9999px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-family: var(--font-monospace);
+	font-size: 12px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	pointer-events: auto;
+	cursor: pointer;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	border: 1px solid var(--background-modifier-border);
+	transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.excalidraw-apple-ruler-dial.is-snapped {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+	border-color: var(--interactive-accent);
+}
+
+/* Upright Angle Selector Popover */
+.excalidraw-apple-ruler-angle-popover {
+	position: absolute;
+	z-index: 60;
+	width: 248px;
+	padding: 12px;
+	border-radius: 12px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+	pointer-events: auto;
+}
+
+.excalidraw-apple-ruler-popover-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-size: 12px;
+	font-weight: 600;
+	margin-bottom: 8px;
+}
+
+.excalidraw-apple-ruler-popover-close {
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: 16px;
+	cursor: pointer;
+}
+
+.excalidraw-apple-ruler-angle-grid {
+	display: grid;
+	grid-template-columns: repeat(5, 1fr);
+	gap: 4px;
+	margin-bottom: 8px;
+}
+
+.excalidraw-apple-ruler-angle-preset {
+	min-height: 32px;
+	padding: 0 4px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background: var(--background-secondary);
+	color: var(--text-normal);
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+
+.excalidraw-apple-ruler-angle-preset.is-active {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+	border-color: var(--interactive-accent);
+}
+
+.excalidraw-apple-ruler-angle-form {
+	display: flex;
+	gap: 6px;
+}
+
+.excalidraw-apple-ruler-angle-input {
+	flex: 1;
+	min-height: 34px;
+	padding: 0 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background: var(--background-secondary);
+	color: var(--text-normal);
+	font-family: var(--font-monospace);
+	font-size: 12px;
+}
+
+.excalidraw-apple-ruler-angle-apply {
+	min-height: 34px;
+	padding: 0 12px;
+	border: none;
+	border-radius: 6px;
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+/* Excalidraw Toolbar Button (docked right next to Freedraw Pen) */
+.excalidraw-apple-ruler-toolbar-btn {
+	cursor: pointer;
+}
+
+.excalidraw-apple-ruler-toolbar-btn.is-active {
+	background-color: var(--interactive-accent) !important;
+	color: var(--text-on-accent) !important;
+	border-radius: var(--radius-s, 6px);
+}
+
+.excalidraw-apple-ruler-quickbar {
+	position: absolute;
+	top: 14px;
+	right: 14px;
+	display: flex;
+	gap: 6px;
+	pointer-events: auto;
+	z-index: 50;
+}
+
+.excalidraw-apple-ruler-btn {
+	min-height: 38px;
+	padding: 0 12px;
+	border-radius: 8px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}

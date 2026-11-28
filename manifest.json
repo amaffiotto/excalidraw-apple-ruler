@@ -1,0 +1,10 @@
+{
+	"id": "excalidraw-apple-ruler",
+	"name": "Excalidraw Apple Pencil Ruler",
+	"version": "1.0.0",
+	"minAppVersion": "1.4.0",
+	"description": "Floating Apple Notes-style ruler for Excalidraw canvases with multi-touch rotation and magnetic Apple Pencil edge snapping on iPad.",
+	"author": "Andrea Maffi",
+	"authorUrl": "https://github.com/tuo-username",
+	"isDesktopOnly": false
+}

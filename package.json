@@ -1,0 +1,29 @@
+{
+  "name": "excalidraw-apple-ruler",
+  "version": "1.0.0",
+  "description": "Floating Apple Notes-style ruler for Excalidraw canvases with multi-touch rotation and magnetic Apple Pencil edge snapping on iPad.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "version": "node version-bump.mjs && git add manifest.json versions.json"
+  },
+  "keywords": [
+    "obsidian",
+    "excalidraw",
+    "ipad",
+    "apple-pencil",
+    "ruler"
+  ],
+  "author": "Andrea Maffi",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "builtin": "^0.0.1",
+    "builtin-modules": "^3.3.0",
+    "esbuild": "0.24.0",
+    "obsidian": "latest",
+    "tslib": "2.6.2",
+    "typescript": "5.5.4"
+  }
+}
