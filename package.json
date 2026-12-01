@@ -1,6 +1,6 @@
 {
   "name": "excalidraw-apple-ruler",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Floating Apple Notes-style ruler for Excalidraw canvases with multi-touch rotation and magnetic Apple Pencil edge snapping on iPad.",
   "main": "main.js",
   "scripts": {
