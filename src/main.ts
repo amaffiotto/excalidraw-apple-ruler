@@ -8,7 +8,7 @@ import {
 	WorkspaceLeaf,
 } from "obsidian";
 
-type RulerUnit = "cm" | "in" | "px";
+type RulerUnit = "unit" | "px" | "cm" | "in";
 type RoughnessMode = "architect" | "artist" | "cartoonist" | "inherit";
 type ThemePreference = "auto" | "light" | "dark";
 
@@ -30,7 +30,7 @@ interface AppleRulerSettings {
 }
 
 const DEFAULT_SETTINGS: AppleRulerSettings = {
-	unit: "cm",
+	unit: "unit",
 	angleSnapIncrement: 15,
 	angleSnapStrength: 3.5,
 	edgeSnapDistance: 26,
@@ -52,6 +52,8 @@ interface ExcalidrawAppState {
 	offsetLeft?: number;
 	offsetTop?: number;
 	zoom?: { value: number };
+	gridSize?: number | null;
+	gridStep?: number;
 	theme?: "light" | "dark";
 	currentItemStrokeColor?: string;
 	currentItemStrokeWidth?: number;
@@ -169,6 +171,8 @@ class RulerOverlayController {
 	private previewLine: SVGLineElement;
 	private lengthLabel: HTMLDivElement;
 	private addedRelativePosition = false;
+	private syncIntervalId: number | null = null;
+	private lastTickSignature = "";
 
 	// Capture-phase pinch/zoom guards so rotating the ruler with 2 fingers never zooms Excalidraw or iPadOS Safari
 	private boundBlockContainerTouch: (e: Event) => void;
@@ -243,11 +247,47 @@ class RulerOverlayController {
 		if (!settings.showAngleDial) {
 			this.dialBtn.addClass("is-hidden");
 		}
+		let dialTapStart: { pointerId: number; x: number; y: number } | null = null;
+		let suppressDialClickUntil = 0;
+
+		this.dialBtn.addEventListener(
+			"touchstart",
+			(e) => {
+				if (e.touches.length <= 1) {
+					e.stopPropagation();
+				}
+			},
+			{ passive: true }
+		);
+		this.dialBtn.addEventListener(
+			"touchend",
+			(e) => {
+				e.stopPropagation();
+			},
+			{ passive: true }
+		);
 		this.dialBtn.addEventListener("pointerdown", (e) => {
 			e.stopPropagation();
+			dialTapStart = { pointerId: e.pointerId, x: e.clientX, y: e.clientY };
+		});
+		this.dialBtn.addEventListener("pointerup", (e) => {
+			e.stopPropagation();
+			if (dialTapStart && dialTapStart.pointerId === e.pointerId) {
+				const moved = Math.hypot(e.clientX - dialTapStart.x, e.clientY - dialTapStart.y);
+				dialTapStart = null;
+				if (moved <= 16) {
+					suppressDialClickUntil = Date.now() + 450;
+					e.preventDefault();
+					this.toggleAnglePopover();
+				}
+			}
+		});
+		this.dialBtn.addEventListener("pointercancel", () => {
+			dialTapStart = null;
 		});
 		this.dialBtn.addEventListener("click", (e) => {
 			e.stopPropagation();
+			if (Date.now() < suppressDialClickUntil) return;
 			this.toggleAnglePopover();
 		});
 
@@ -277,6 +317,10 @@ class RulerOverlayController {
 
 		// Capture-phase pinch-zoom blocker on Excalidraw container while rotating the ruler
 		this.boundBlockContainerTouch = (e: Event) => {
+			const target = e.target as HTMLElement | null;
+			if (target?.closest?.(".excalidraw-apple-ruler-angle-popover")) {
+				return;
+			}
 			if (this.activeTouches.size > 0) {
 				e.preventDefault();
 				e.stopImmediatePropagation();
@@ -321,9 +365,22 @@ class RulerOverlayController {
 		this.container.appendChild(this.hostEl);
 		this.drawTicks();
 		this.updatePose(false);
+		this.syncIntervalId = window.setInterval(() => {
+			this.syncCanvasScale();
+		}, 180);
+	}
+
+	public refreshSettings(): void {
+		this.dialBtn.toggleClass("is-hidden", !this.settings.showAngleDial);
+		this.lastTickSignature = "";
+		this.drawTicks();
 	}
 
 	public destroy(): void {
+		if (this.syncIntervalId !== null) {
+			window.clearInterval(this.syncIntervalId);
+			this.syncIntervalId = null;
+		}
 		this.closeAnglePopover();
 		this.container.removeEventListener("touchstart", this.boundBlockContainerTouch, true);
 		this.container.removeEventListener("touchmove", this.boundBlockContainerTouch, true);
@@ -352,18 +409,29 @@ class RulerOverlayController {
 
 		const rect = this.container.getBoundingClientRect();
 		const popover = this.hostEl.createDiv({ cls: "excalidraw-apple-ruler-angle-popover" });
-		const left = Math.max(132, Math.min(rect.width - 132, this.pose.cx));
-		const top =
-			this.pose.cy > rect.height * 0.58
-				? Math.max(20, this.pose.cy - this.settings.rulerThickness / 2 - 190)
-				: Math.min(rect.height - 200, this.pose.cy + this.settings.rulerThickness / 2 + 14);
+		const popoverWidth = 248;
+		const popoverHeight = 204;
+		const maxLeft = Math.max(12, rect.width - popoverWidth - 12);
+		const left = Math.max(12, Math.min(maxLeft, this.pose.cx - popoverWidth / 2));
+		const preferAbove = this.pose.cy > rect.height * 0.58;
+		const rawTop = preferAbove
+			? this.pose.cy - this.settings.rulerThickness / 2 - popoverHeight - 12
+			: this.pose.cy + this.settings.rulerThickness / 2 + 14;
+		const maxTop = Math.max(12, rect.height - popoverHeight - 12);
+		const top = Math.max(12, Math.min(maxTop, rawTop));
 		popover.setCssProps({
-			left: `${left - 124}px`,
+			left: `${left}px`,
 			top: `${top}px`,
 		});
 
-		popover.addEventListener("pointerdown", (e) => e.stopPropagation());
-		popover.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+		const stopBubble = (e: Event) => e.stopPropagation();
+		popover.addEventListener("pointerdown", stopBubble);
+		popover.addEventListener("pointerup", stopBubble);
+		popover.addEventListener("mousedown", stopBubble);
+		popover.addEventListener("mouseup", stopBubble);
+		popover.addEventListener("click", stopBubble);
+		popover.addEventListener("touchstart", stopBubble, { passive: true });
+		popover.addEventListener("touchend", stopBubble, { passive: true });
 
 		const header = popover.createDiv({ cls: "excalidraw-apple-ruler-popover-header" });
 		header.createSpan({ text: "Select angle" });
@@ -372,7 +440,10 @@ class RulerOverlayController {
 			cls: "excalidraw-apple-ruler-popover-close",
 			attr: { type: "button", "aria-label": "Close angle selector" },
 		});
-		closeBtn.addEventListener("click", () => this.closeAnglePopover());
+		closeBtn.addEventListener("click", (e) => {
+			e.stopPropagation();
+			this.closeAnglePopover();
+		});
 
 		const grid = popover.createDiv({ cls: "excalidraw-apple-ruler-angle-grid" });
 		const currentDisplay = formatAngle(this.pose.angleDeg);
@@ -385,7 +456,8 @@ class RulerOverlayController {
 			if (Math.abs(currentDisplay - deg) < 0.5) {
 				presetBtn.addClass("is-active");
 			}
-			presetBtn.addEventListener("click", () => {
+			presetBtn.addEventListener("click", (e) => {
+				e.stopPropagation();
 				this.pose.angleDeg = deg;
 				this.updatePose(true);
 				this.closeAnglePopover();
@@ -396,14 +468,25 @@ class RulerOverlayController {
 		const input = form.createEl("input", {
 			cls: "excalidraw-apple-ruler-angle-input",
 			attr: {
-				type: "number",
-				step: "0.5",
-				min: "-180",
-				max: "180",
+				type: "text",
+				inputmode: "text",
+				autocomplete: "off",
+				autocorrect: "off",
+				spellcheck: "false",
 				value: String(currentDisplay),
+				placeholder: "-180 to 180",
 				"aria-label": "Custom angle in degrees",
 			},
 		});
+		input.addEventListener("keydown", (e) => {
+			e.stopPropagation();
+			if (e.key === "Escape") {
+				e.preventDefault();
+				input.blur();
+				this.closeAnglePopover();
+			}
+		});
+		input.addEventListener("keyup", (e) => e.stopPropagation());
 		form.createEl("button", {
 			text: "Apply",
 			cls: "excalidraw-apple-ruler-angle-apply",
@@ -411,10 +494,14 @@ class RulerOverlayController {
 		});
 		form.addEventListener("submit", (e) => {
 			e.preventDefault();
-			const val = Number(input.value.replace(",", "."));
+			e.stopPropagation();
+			const raw = input.value.trim().replace(",", ".").replace("°", "");
+			if (!raw) return;
+			const val = Number(raw);
 			if (Number.isFinite(val)) {
 				this.pose.angleDeg = Math.max(-180, Math.min(180, val));
 				this.updatePose(true);
+				input.blur();
 				this.closeAnglePopover();
 			}
 		});
@@ -428,6 +515,7 @@ class RulerOverlayController {
 			cls: "excalidraw-apple-ruler-btn",
 			attr: { type: "button" },
 		});
+		btn.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
 		btn.addEventListener("pointerdown", (e) => e.stopPropagation());
 		btn.addEventListener("click", (e) => {
 			e.stopPropagation();
@@ -468,7 +556,37 @@ class RulerOverlayController {
 		return { angle: rawDeg, snapped: false };
 	}
 
+	private getGridMetrics(): { zoom: number; gridSize: number; gridStep: number; unitScreenPx: number } {
+		const appState = this.ea.getExcalidrawAPI()?.getAppState();
+		const zoom = appState?.zoom?.value && appState.zoom.value > 0 ? appState.zoom.value : 1;
+		const gridSize =
+			typeof appState?.gridSize === "number" && appState.gridSize > 0 ? appState.gridSize : 20;
+		const gridStep =
+			typeof appState?.gridStep === "number" && appState.gridStep > 1
+				? Math.round(appState.gridStep)
+				: 5;
+		return {
+			zoom,
+			gridSize,
+			gridStep,
+			unitScreenPx: gridSize * zoom,
+		};
+	}
+
+	private syncCanvasScale(): void {
+		const dark = this.isDarkTheme();
+		const { zoom, gridSize, gridStep } = this.getGridMetrics();
+		const sig = `${this.settings.unit}|${dark ? 1 : 0}|${this.settings.rulerOpacity}|${zoom.toFixed(4)}|${gridSize}|${gridStep}`;
+		if (sig !== this.lastTickSignature) {
+			this.drawTicks();
+		}
+	}
+
 	private formatLength(px: number): string {
+		if (this.settings.unit === "unit") {
+			const { unitScreenPx } = this.getGridMetrics();
+			return `${(px / unitScreenPx).toFixed(1)} Unit`;
+		}
 		if (this.settings.unit === "px") return `${Math.round(px)} px`;
 		if (this.settings.unit === "in") {
 			return `${(px / (this.settings.pxPerCm * 2.54)).toFixed(2)} in`;
@@ -478,6 +596,9 @@ class RulerOverlayController {
 
 	private drawTicks(): void {
 		const dark = this.isDarkTheme();
+		const { zoom, gridSize, gridStep, unitScreenPx } = this.getGridMetrics();
+		this.lastTickSignature = `${this.settings.unit}|${dark ? 1 : 0}|${this.settings.rulerOpacity}|${zoom.toFixed(4)}|${gridSize}|${gridStep}`;
+
 		this.hostEl.toggleClass("is-dark-ruler", dark);
 		this.bodyEl.setCssProps({ opacity: String(this.settings.rulerOpacity) });
 
@@ -488,14 +609,47 @@ class RulerOverlayController {
 		const tickMajor = dark ? "rgba(226, 232, 240, 0.88)" : "rgba(30, 41, 59, 0.8)";
 		const tickMinor = dark ? "rgba(148, 163, 184, 0.45)" : "rgba(100, 116, 139, 0.45)";
 
-		const stepPx =
-			this.settings.unit === "in"
-				? (this.settings.pxPerCm * 2.54) / 8
-				: this.settings.unit === "px"
-				? 10
-				: this.settings.pxPerCm / 10;
-		const majorEvery = this.settings.unit === "in" ? 8 : 10;
-		const midEvery = this.settings.unit === "in" ? 4 : 5;
+		let stepPx: number;
+		let majorEvery: number;
+		let midEvery: number;
+		let minorHeight = 6;
+
+		if (this.settings.unit === "unit") {
+			if (unitScreenPx >= 32) {
+				// Zoomed in: half-unit sub-ticks, 1-Unit medium ticks, major ticks on Excalidraw big grid lines
+				stepPx = unitScreenPx / 2;
+				midEvery = 2;
+				majorEvery = gridStep * 2;
+			} else if (unitScreenPx >= 6) {
+				// Standard zoom: 1 tick per small Excalidraw grid cell, major tick every big grid square
+				stepPx = unitScreenPx;
+				midEvery = gridStep;
+				majorEvery = gridStep;
+				minorHeight = 9;
+			} else {
+				// Far zoomed out: group ticks by big grid squares so marks remain legible
+				let groupUnits = gridStep;
+				while (unitScreenPx * groupUnits < 6) {
+					groupUnits *= 2;
+				}
+				stepPx = unitScreenPx * groupUnits;
+				midEvery = 5;
+				majorEvery = 5;
+				minorHeight = 8;
+			}
+		} else if (this.settings.unit === "in") {
+			stepPx = (this.settings.pxPerCm * 2.54) / 8;
+			majorEvery = 8;
+			midEvery = 4;
+		} else if (this.settings.unit === "px") {
+			stepPx = 10;
+			majorEvery = 10;
+			midEvery = 5;
+		} else {
+			stepPx = this.settings.pxPerCm / 10;
+			majorEvery = 10;
+			midEvery = 5;
+		}
 
 		const center = RULER_LENGTH / 2;
 		const maxSteps = Math.floor(center / stepPx);
@@ -505,7 +659,7 @@ class RulerOverlayController {
 			const absI = Math.abs(i);
 			const isMajor = absI % majorEvery === 0;
 			const isMid = !isMajor && absI % midEvery === 0;
-			const h = isMajor ? 15 : isMid ? 10 : 6;
+			const h = isMajor ? 15 : isMid ? 10 : minorHeight;
 
 			ctx.strokeStyle = isMajor ? tickMajor : tickMinor;
 			ctx.lineWidth = isMajor ? 1.25 : 0.9;
@@ -739,6 +893,17 @@ class RulerOverlayController {
 
 	private blockNativeTouchZoom(el: HTMLElement): void {
 		const stop = (e: Event) => {
+			const target = e.target as HTMLElement | null;
+			const isDial = Boolean(target?.closest?.(".excalidraw-apple-ruler-dial"));
+			const touchEvent = e as TouchEvent;
+			if (
+				isDial &&
+				(e.type === "touchstart" || e.type === "touchmove") &&
+				(!touchEvent.touches || touchEvent.touches.length <= 1)
+			) {
+				e.stopPropagation();
+				return;
+			}
 			e.preventDefault();
 			e.stopPropagation();
 		};
@@ -747,6 +912,18 @@ class RulerOverlayController {
 		el.addEventListener("gesturestart", stop, { passive: false });
 		el.addEventListener("gesturechange", stop, { passive: false });
 		el.addEventListener("gestureend", stop, { passive: false });
+	}
+
+	private clearPointer(pointerId: number): void {
+		if (this.activeStroke && pointerId === this.activeStroke.pointerId) {
+			this.activeStroke = null;
+			this.previewLine.classList.add("is-hidden");
+			this.lengthLabel.addClass("is-hidden");
+		}
+		if (this.activeTouches.has(pointerId)) {
+			this.activeTouches.delete(pointerId);
+			this.snapshotGesture();
+		}
 	}
 
 	private bindEdgeEvents(zone: HTMLDivElement, edge: "top" | "bottom"): void {
@@ -782,15 +959,10 @@ class RulerOverlayController {
 			}
 		});
 		zone.addEventListener("pointercancel", (e) => {
-			if (this.activeStroke && e.pointerId === this.activeStroke.pointerId) {
-				this.activeStroke = null;
-				this.previewLine.classList.add("is-hidden");
-				this.lengthLabel.addClass("is-hidden");
-			}
-			if (this.activeTouches.has(e.pointerId)) {
-				this.activeTouches.delete(e.pointerId);
-				this.snapshotGesture();
-			}
+			this.clearPointer(e.pointerId);
+		});
+		zone.addEventListener("lostpointercapture", (e) => {
+			this.clearPointer(e.pointerId);
 		});
 	}
 
@@ -844,8 +1016,11 @@ class RulerOverlayController {
 		});
 
 		this.bodyEl.addEventListener("pointercancel", (e) => {
-			this.activeTouches.delete(e.pointerId);
-			this.snapshotGesture();
+			this.clearPointer(e.pointerId);
+		});
+
+		this.bodyEl.addEventListener("lostpointercapture", (e) => {
+			this.clearPointer(e.pointerId);
 		});
 
 		this.bodyEl.addEventListener(
@@ -915,6 +1090,7 @@ export default class ExcalidrawAppleRulerPlugin extends Plugin {
 
 	async saveSettings(): Promise<void> {
 		await this.saveData(this.settings);
+		this.activeRuler?.refreshSettings();
 		if (this.settings.showInExcalidrawToolbar) {
 			this.syncExcalidrawToolbars();
 		} else {
@@ -1064,15 +1240,16 @@ class AppleRulerSettingTab extends PluginSettingTab {
 					},
 					{
 						name: "Measurement unit",
-						desc: "Scale used for tick marks and live line length readouts.",
+						desc: "Scale used for tick marks and live line length readouts. Unit equals one small Excalidraw grid square and scales with zoom.",
 						control: {
 							type: "dropdown",
 							key: "unit",
 							defaultValue: DEFAULT_SETTINGS.unit,
 							options: {
+								unit: "Grid units (Unit)",
+								px: "Screen pixels (px)",
 								cm: "Centimeters (cm)",
 								in: "Inches (in)",
-								px: "Pixels (px)",
 							},
 						},
 					},
@@ -1168,7 +1345,7 @@ class AppleRulerSettingTab extends PluginSettingTab {
 				this.plugin.settings.showInExcalidrawToolbar = Boolean(value);
 				break;
 			case "unit":
-				if (value === "cm" || value === "in" || value === "px") {
+				if (value === "unit" || value === "px" || value === "cm" || value === "in") {
 					this.plugin.settings.unit = value;
 				}
 				break;
@@ -1220,12 +1397,15 @@ class AppleRulerSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("Measurement unit")
-			.setDesc("Scale used for tick marks and live line length readouts.")
+			.setDesc(
+				"Scale used for tick marks and live line length readouts. Unit equals one small Excalidraw grid square and scales with zoom."
+			)
 			.addDropdown((dropdown) =>
 				dropdown
+					.addOption("unit", "Grid units (Unit)")
+					.addOption("px", "Screen pixels (px)")
 					.addOption("cm", "Centimeters (cm)")
 					.addOption("in", "Inches (in)")
-					.addOption("px", "Pixels (px)")
 					.setValue(this.plugin.settings.unit)
 					.onChange(async (value) => {
 						this.plugin.settings.unit = value as RulerUnit;

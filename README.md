@@ -11,8 +11,20 @@ Floating Apple Notes-style ruler for Excalidraw canvases with multi-touch rotati
   - **1 finger** on the ruler drags it smoothly without panning Excalidraw underneath.
   - **2 fingers** on the ruler rotate and translate around the midpoint without triggering accidental canvas or Safari pinch-to-zoom.
   - **Apple Pencil** near the top or bottom edge snaps straight onto the ruler edge, displays live segment length, and commits a true vector Excalidraw line matching your active stroke color, width, style, and opacity.
+- **Excalidraw grid-native measurement (`Unit`) by default**: tick marks and live line lengths default to **`Unit`**, where `1 Unit` equals one small square of Obsidian Excalidraw's grid and automatically scales as you zoom in or out. You can also switch to **Screen pixels (`px`)**, **Centimeters (`cm`)**, or **Inches (`in`)** in settings.
 - **Desktop support**: drag to move, scroll wheel over the ruler to rotate.
 - **Light & dark themes**: adapts automatically to your Excalidraw and vault theme.
+
+## Measurement Units
+
+By default, the ruler uses **`Unit`** as its measurement scale:
+
+- **`Unit` (default)**: `1 Unit` corresponds to **one small square of Obsidian Excalidraw's grid** (matching your Excalidraw `gridSize`, 20 scene px by default, with major ticks aligned to the larger grid squares). Tick spacing and live length readouts stay consistent with the Excalidraw canvas at any zoom level.
+- **Screen pixels (`px`)**: fixed CSS pixels on screen.
+- **Centimeters (`cm`)**: physical centimeter scale on screen.
+- **Inches (`in`)**: physical inch scale on screen.
+
+You can change the active unit at any time in **Settings → Excalidraw Apple Pencil Ruler → Measurement unit**.
 
 ## Requirements
 
@@ -25,12 +37,6 @@ Floating Apple Notes-style ruler for Excalidraw canvases with multi-touch rotati
 1. Open **Settings → Community plugins → Browse**.
 2. Search for **Excalidraw Apple Pencil Ruler**.
 3. Click **Install**, then **Enable**.
-
-### Beta testing on iPad via BRAT
-
-1. Install the **BRAT** community plugin.
-2. Open **Settings → BRAT → Add Beta plugin**.
-3. Enter `https://github.com/amaffiotto/excalidraw-apple-ruler` and click **Add Plugin**.
 
 ### Manual installation
 
@@ -45,14 +51,6 @@ Floating Apple Notes-style ruler for Excalidraw canvases with multi-touch rotati
 3. Move with 1 finger, rotate with 2 fingers (zero accidental zoom), or tap the center degree badge to choose an exact angle.
 4. Glide your Apple Pencil along the top or bottom edge to draw crisp straight lines.
 
-## Development
-
-```bash
-npm install
-npm run dev     # watch mode
-npm run build   # production build (outputs main.js)
-```
-
 ## License
 
-MIT © Andrea Maffi
+MIT © Andrea Maffiotto

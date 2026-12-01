@@ -105,6 +105,7 @@
 	position: absolute;
 	left: 50%;
 	top: 50%;
+	z-index: 2;
 	width: 46px;
 	height: 46px;
 	margin-left: -23px;
@@ -119,6 +120,8 @@
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 	pointer-events: auto;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
 	cursor: pointer;
 	background: var(--background-primary);
 	color: var(--text-normal);
@@ -144,6 +147,9 @@
 	border: 1px solid var(--background-modifier-border);
 	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
 	pointer-events: auto;
+	touch-action: manipulation;
+	-webkit-user-select: auto;
+	user-select: auto;
 }
 
 .excalidraw-apple-ruler-popover-header {
@@ -156,14 +162,16 @@
 }
 
 .excalidraw-apple-ruler-popover-close {
-	width: 26px;
-	height: 26px;
+	width: 30px;
+	height: 30px;
 	padding: 0;
 	border: none;
 	border-radius: 6px;
 	background: transparent;
 	color: var(--text-muted);
-	font-size: 16px;
+	font-size: 18px;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
 	cursor: pointer;
 }
 
@@ -175,15 +183,17 @@
 }
 
 .excalidraw-apple-ruler-angle-preset {
-	min-height: 32px;
+	min-height: 36px;
 	padding: 0 4px;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: 6px;
 	background: var(--background-secondary);
 	color: var(--text-normal);
 	font-family: var(--font-monospace);
-	font-size: 11px;
+	font-size: 12px;
 	font-variant-numeric: tabular-nums;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
 	cursor: pointer;
 }
 
@@ -200,18 +210,22 @@
 
 .excalidraw-apple-ruler-angle-input {
 	flex: 1;
-	min-height: 34px;
+	min-width: 0;
+	min-height: 36px;
 	padding: 0 8px;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: 6px;
 	background: var(--background-secondary);
 	color: var(--text-normal);
 	font-family: var(--font-monospace);
-	font-size: 12px;
+	font-size: 16px;
+	touch-action: manipulation;
+	-webkit-user-select: text;
+	user-select: text;
 }
 
 .excalidraw-apple-ruler-angle-apply {
-	min-height: 34px;
+	min-height: 36px;
 	padding: 0 12px;
 	border: none;
 	border-radius: 6px;
@@ -219,6 +233,8 @@
 	color: var(--text-on-accent);
 	font-size: 12px;
 	font-weight: 600;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
 	cursor: pointer;
 }
 
@@ -253,6 +269,8 @@
 	color: var(--text-normal);
 	font-size: 12px;
 	font-weight: 600;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
 	cursor: pointer;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 }
