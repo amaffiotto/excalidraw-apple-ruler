@@ -204,6 +204,7 @@ class RulerOverlayController {
 	private resetAngleBtn: HTMLButtonElement;
 	private anglePopoverEl: HTMLDivElement | null = null;
 	private ticksCanvas: HTMLCanvasElement;
+	private previewSvg: SVGSVGElement;
 	private previewLine: SVGLineElement;
 	private lengthLabel: HTMLDivElement;
 	private addedRelativePosition = false;
@@ -246,10 +247,10 @@ class RulerOverlayController {
 
 		this.hostEl = createDiv({ cls: "excalidraw-apple-ruler-host" });
 
-		const previewSvg = this.hostEl.createSvg("svg", {
+		this.previewSvg = this.hostEl.createSvg("svg", {
 			cls: "excalidraw-apple-ruler-preview",
 		});
-		this.previewLine = previewSvg.createSvg("line", {
+		this.previewLine = this.previewSvg.createSvg("line", {
 			cls: "is-hidden",
 			attr: { "stroke-linecap": "round" },
 		});
@@ -812,7 +813,11 @@ class RulerOverlayController {
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 
 		const appState = this.ea.getExcalidrawAPI()?.getAppState() ?? {};
-		const strokeColor = appState.currentItemStrokeColor || (this.isDarkTheme() ? "#f8fafc" : "#1e1e1e");
+		const isExcalidrawDark = appState.theme
+			? appState.theme === "dark"
+			: this.container.classList.contains("theme--dark");
+		this.previewSvg.classList.toggle("is-excalidraw-dark", isExcalidrawDark);
+		const strokeColor = appState.currentItemStrokeColor || "#1e1e1e";
 		const strokeWidth = appState.currentItemStrokeWidth || 2;
 		const zoom = appState.zoom?.value || 1;
 		const visualWidth = Math.max(1.5, strokeWidth * zoom);

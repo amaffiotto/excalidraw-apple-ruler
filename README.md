@@ -2,6 +2,18 @@
 
 Floating Apple Notes-style ruler for Excalidraw canvases with multi-touch rotation and magnetic Apple Pencil edge snapping on iPad.
 
+![Excalidraw Apple Pencil Ruler in action](assets/screenshot.jpg)
+
+## What's New in 2.0.0
+
+- **Two angle display modes**: choose in settings between **Goniometric** (horizontal = `0°`, counter-clockwise positive, clockwise negative) and **Flat 180°** (horizontal = `180°` on a `0°–360°` circle).
+- **Automatic modulo-360° angle input**: typing values above `360°` or below `-360°` in the angle selector now wraps automatically (e.g. `400°` → `40°`).
+- **Customizable magnetic angle snap**: toggle angle snapping on/off or enter any custom snap increment in degrees (e.g. `5°`, `10°`, `15°`, `22.5°`, `45°`).
+- **Streamlined measurement units**: removed `cm` and `in`, keeping only **Obsidian grid (`Unit`)** and **Screen pixels (`px`)** with automatic migration from previous versions.
+- **Theme-matched Excalidraw toolbar button**: the active ruler button now matches Excalidraw's native selected-tool styling across light, dark, and custom Obsidian themes.
+- **Centered angle dial text**: fixed horizontal and vertical centering of the degree label inside the ruler dial across all themes.
+- **Dark-mode live stroke preview color**: the live preview line while drawing now applies Excalidraw's dark-mode color filter so white and colored strokes match the committed line immediately.
+
 ## Features
 
 - **Toolbar button right next to the Pen tool** in Excalidraw's floating toolbar (plus ribbon icon and command palette support).
