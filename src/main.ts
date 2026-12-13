@@ -1479,11 +1479,7 @@ class AppleRulerSettingTab extends PluginSettingTab {
 				break;
 			case "angleSnapEnabled":
 				this.plugin.settings.angleSnapEnabled = Boolean(value);
-				await this.plugin.saveSettings();
-				if (typeof this.update === "function") {
-					this.update();
-				}
-				return;
+				break;
 			case "angleSnapIncrement": {
 				const parsed = sanitizeAngleSnapIncrement(Number(value));
 				if (parsed !== null) {
@@ -1517,6 +1513,10 @@ class AppleRulerSettingTab extends PluginSettingTab {
 	}
 
 	display(): void {
+		this.renderSettings();
+	}
+
+	private renderSettings(): void {
 		const { containerEl } = this;
 		containerEl.empty();
 
@@ -1575,7 +1575,7 @@ class AppleRulerSettingTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						this.plugin.settings.angleSnapEnabled = value;
 						await this.plugin.saveSettings();
-						this.display();
+						this.renderSettings();
 					})
 			);
 
