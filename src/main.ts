@@ -8,12 +8,15 @@ import {
 	WorkspaceLeaf,
 } from "obsidian";
 
-type RulerUnit = "unit" | "px" | "cm" | "in";
+type RulerUnit = "unit" | "px";
+type AngleDisplayMode = "goniometric" | "flat180";
 type RoughnessMode = "architect" | "artist" | "cartoonist" | "inherit";
 type ThemePreference = "auto" | "light" | "dark";
 
 interface AppleRulerSettings {
 	unit: RulerUnit;
+	angleMode: AngleDisplayMode;
+	angleSnapEnabled: boolean;
 	angleSnapIncrement: number;
 	angleSnapStrength: number;
 	edgeSnapDistance: number;
@@ -25,12 +28,13 @@ interface AppleRulerSettings {
 	showInExcalidrawToolbar: boolean;
 	roughnessMode: RoughnessMode;
 	rememberPosition: boolean;
-	pxPerCm: number;
 	themePreference: ThemePreference;
 }
 
 const DEFAULT_SETTINGS: AppleRulerSettings = {
 	unit: "unit",
+	angleMode: "goniometric",
+	angleSnapEnabled: true,
 	angleSnapIncrement: 15,
 	angleSnapStrength: 3.5,
 	edgeSnapDistance: 26,
@@ -42,7 +46,6 @@ const DEFAULT_SETTINGS: AppleRulerSettings = {
 	showInExcalidrawToolbar: true,
 	roughnessMode: "architect",
 	rememberPosition: true,
-	pxPerCm: 37.8,
 	themePreference: "auto",
 };
 
@@ -97,18 +100,50 @@ const DEG_TO_RAD = Math.PI / 180;
 const RAD_TO_DEG = 180 / Math.PI;
 const RULER_LENGTH = 2600;
 const STORAGE_KEY = "excalidraw-apple-ruler-pose-v1";
-const ANGLE_PRESETS = [0, 15, 30, 45, 60, 75, 90, -15, -30, -45];
+const ANGLE_PRESETS_GONIOMETRIC = [0, 15, 30, 45, 60, 75, 90, -15, -30, -45];
+const ANGLE_PRESETS_FLAT180 = [180, 165, 150, 135, 90, 45, 195, 210, 225, 270];
 const TOOLBAR_BTN_CLASS = "excalidraw-apple-ruler-toolbar-btn";
 
-function normalizeAngle(deg: number): number {
+function wrap360(deg: number): number {
 	const m = deg % 360;
-	return m < 0 ? m + 360 : m;
+	const normalized = m < 0 ? m + 360 : m;
+	return normalized === 360 || normalized === 0 ? 0 : normalized;
 }
 
-function formatAngle(deg: number): number {
-	let d = Math.round(normalizeAngle(deg)) % 360;
+function wrapSigned180(deg: number): number {
+	let d = wrap360(deg);
 	if (d > 180) d -= 360;
-	return d === -180 ? 180 : d;
+	return d === 0 ? 0 : d;
+}
+
+function poseDegToRawDisplayAngle(poseAngleDeg: number, mode: AngleDisplayMode): number {
+	return mode === "flat180" ? 180 - poseAngleDeg : -poseAngleDeg;
+}
+
+function formatDisplayAngle(poseAngleDeg: number, mode: AngleDisplayMode): number {
+	if (mode === "flat180") {
+		const rounded = Math.round(wrap360(180 - poseAngleDeg)) % 360;
+		return rounded === 0 ? 0 : rounded;
+	}
+	const rounded = Math.round(wrapSigned180(-poseAngleDeg));
+	if (rounded === -180) return 180;
+	return rounded === 0 ? 0 : rounded;
+}
+
+function displayAngleToPoseDeg(displayDeg: number, mode: AngleDisplayMode): number {
+	if (mode === "flat180") {
+		const normalized = wrap360(displayDeg);
+		return wrapSigned180(180 - normalized);
+	}
+	const normalized = wrapSigned180(displayDeg);
+	return normalized === 0 ? 0 : -normalized;
+}
+
+function sanitizeAngleSnapIncrement(value: number): number | null {
+	if (!Number.isFinite(value) || value <= 0 || value > 180) {
+		return null;
+	}
+	return Math.round(value * 100) / 100;
 }
 
 function createRulerSvgIcon(): SVGSVGElement {
@@ -166,6 +201,7 @@ class RulerOverlayController {
 	private assemblyEl: HTMLDivElement;
 	private bodyEl: HTMLDivElement;
 	private dialBtn: HTMLButtonElement;
+	private resetAngleBtn: HTMLButtonElement;
 	private anglePopoverEl: HTMLDivElement | null = null;
 	private ticksCanvas: HTMLCanvasElement;
 	private previewLine: SVGLineElement;
@@ -173,6 +209,7 @@ class RulerOverlayController {
 	private addedRelativePosition = false;
 	private syncIntervalId: number | null = null;
 	private lastTickSignature = "";
+	private wheelRawAngleDeg = 0;
 
 	// Capture-phase pinch/zoom guards so rotating the ruler with 2 fingers never zooms Excalidraw or iPadOS Safari
 	private boundBlockContainerTouch: (e: Event) => void;
@@ -205,6 +242,7 @@ class RulerOverlayController {
 				// Ignore corrupted local storage state
 			}
 		}
+		this.wheelRawAngleDeg = this.pose.angleDeg;
 
 		this.hostEl = createDiv({ cls: "excalidraw-apple-ruler-host" });
 
@@ -292,11 +330,16 @@ class RulerOverlayController {
 		});
 
 		const quickBar = this.hostEl.createDiv({ cls: "excalidraw-apple-ruler-quickbar" });
-		this.makeQuickButton(quickBar, "0°", () => {
-			this.pose.angleDeg = 0;
-			this.closeAnglePopover();
-			this.updatePose(true);
-		});
+		this.resetAngleBtn = this.makeQuickButton(
+			quickBar,
+			this.getFlatAngleLabel(),
+			() => {
+				this.pose.angleDeg = 0;
+				this.wheelRawAngleDeg = 0;
+				this.closeAnglePopover();
+				this.updatePose(true);
+			}
+		);
 		this.makeQuickButton(quickBar, "Center", () => {
 			const r = this.container.getBoundingClientRect();
 			this.pose.cx = r.width / 2;
@@ -370,10 +413,17 @@ class RulerOverlayController {
 		}, 180);
 	}
 
+	private getFlatAngleLabel(): string {
+		return this.settings.angleMode === "flat180" ? "180°" : "0°";
+	}
+
 	public refreshSettings(): void {
 		this.dialBtn.toggleClass("is-hidden", !this.settings.showAngleDial);
+		this.resetAngleBtn.setText(this.getFlatAngleLabel());
+		this.closeAnglePopover();
 		this.lastTickSignature = "";
 		this.drawTicks();
+		this.updatePose(false);
 	}
 
 	public destroy(): void {
@@ -446,8 +496,12 @@ class RulerOverlayController {
 		});
 
 		const grid = popover.createDiv({ cls: "excalidraw-apple-ruler-angle-grid" });
-		const currentDisplay = formatAngle(this.pose.angleDeg);
-		for (const deg of ANGLE_PRESETS) {
+		const currentDisplay = formatDisplayAngle(this.pose.angleDeg, this.settings.angleMode);
+		const presets =
+			this.settings.angleMode === "flat180"
+				? ANGLE_PRESETS_FLAT180
+				: ANGLE_PRESETS_GONIOMETRIC;
+		for (const deg of presets) {
 			const presetBtn = grid.createEl("button", {
 				text: `${deg}°`,
 				cls: "excalidraw-apple-ruler-angle-preset",
@@ -458,7 +512,8 @@ class RulerOverlayController {
 			}
 			presetBtn.addEventListener("click", (e) => {
 				e.stopPropagation();
-				this.pose.angleDeg = deg;
+				this.pose.angleDeg = displayAngleToPoseDeg(deg, this.settings.angleMode);
+				this.wheelRawAngleDeg = this.pose.angleDeg;
 				this.updatePose(true);
 				this.closeAnglePopover();
 			});
@@ -474,7 +529,10 @@ class RulerOverlayController {
 				autocorrect: "off",
 				spellcheck: "false",
 				value: String(currentDisplay),
-				placeholder: "-180 to 180",
+				placeholder:
+					this.settings.angleMode === "flat180"
+						? "e.g. 180, 90, 400"
+						: "e.g. 45, -30, 400",
 				"aria-label": "Custom angle in degrees",
 			},
 		});
@@ -499,7 +557,8 @@ class RulerOverlayController {
 			if (!raw) return;
 			const val = Number(raw);
 			if (Number.isFinite(val)) {
-				this.pose.angleDeg = Math.max(-180, Math.min(180, val));
+				this.pose.angleDeg = displayAngleToPoseDeg(val, this.settings.angleMode);
+				this.wheelRawAngleDeg = this.pose.angleDeg;
 				this.updatePose(true);
 				input.blur();
 				this.closeAnglePopover();
@@ -509,7 +568,11 @@ class RulerOverlayController {
 		this.anglePopoverEl = popover;
 	}
 
-	private makeQuickButton(parent: HTMLElement, label: string, onClick: () => void): void {
+	private makeQuickButton(
+		parent: HTMLElement,
+		label: string,
+		onClick: () => void
+	): HTMLButtonElement {
 		const btn = parent.createEl("button", {
 			text: label,
 			cls: "excalidraw-apple-ruler-btn",
@@ -521,6 +584,7 @@ class RulerOverlayController {
 			e.stopPropagation();
 			onClick();
 		});
+		return btn;
 	}
 
 	private createEdgeZone(edge: "top" | "bottom"): HTMLDivElement {
@@ -546,14 +610,21 @@ class RulerOverlayController {
 		return document.body.classList.contains("theme-dark");
 	}
 
-	private snapAngle(rawDeg: number): { angle: number; snapped: boolean } {
-		const inc = this.settings.angleSnapIncrement;
-		if (!inc) return { angle: rawDeg, snapped: false };
-		const nearest = Math.round(rawDeg / inc) * inc;
-		if (Math.abs(rawDeg - nearest) <= this.settings.angleSnapStrength) {
-			return { angle: nearest, snapped: true };
+	private snapAngle(rawPoseDeg: number): { angle: number; snapped: boolean } {
+		if (!this.settings.angleSnapEnabled) {
+			return { angle: rawPoseDeg, snapped: false };
 		}
-		return { angle: rawDeg, snapped: false };
+		const inc = this.settings.angleSnapIncrement;
+		if (!Number.isFinite(inc) || inc <= 0) {
+			return { angle: rawPoseDeg, snapped: false };
+		}
+		const rawDisplay = poseDegToRawDisplayAngle(rawPoseDeg, this.settings.angleMode);
+		const nearestDisplay = Math.round(rawDisplay / inc) * inc;
+		const effectiveStrength = Math.min(this.settings.angleSnapStrength, inc * 0.45);
+		if (Math.abs(rawDisplay - nearestDisplay) <= effectiveStrength) {
+			return { angle: rawPoseDeg + (rawDisplay - nearestDisplay), snapped: true };
+		}
+		return { angle: rawPoseDeg, snapped: false };
 	}
 
 	private getGridMetrics(): { zoom: number; gridSize: number; gridStep: number; unitScreenPx: number } {
@@ -587,11 +658,7 @@ class RulerOverlayController {
 			const { unitScreenPx } = this.getGridMetrics();
 			return `${(px / unitScreenPx).toFixed(1)} Unit`;
 		}
-		if (this.settings.unit === "px") return `${Math.round(px)} px`;
-		if (this.settings.unit === "in") {
-			return `${(px / (this.settings.pxPerCm * 2.54)).toFixed(2)} in`;
-		}
-		return `${(px / this.settings.pxPerCm).toFixed(1)} cm`;
+		return `${Math.round(px)} px`;
 	}
 
 	private drawTicks(): void {
@@ -637,16 +704,8 @@ class RulerOverlayController {
 				majorEvery = 5;
 				minorHeight = 8;
 			}
-		} else if (this.settings.unit === "in") {
-			stepPx = (this.settings.pxPerCm * 2.54) / 8;
-			majorEvery = 8;
-			midEvery = 4;
-		} else if (this.settings.unit === "px") {
-			stepPx = 10;
-			majorEvery = 10;
-			midEvery = 5;
 		} else {
-			stepPx = this.settings.pxPerCm / 10;
+			stepPx = 10;
 			majorEvery = 10;
 			midEvery = 5;
 		}
@@ -684,9 +743,9 @@ class RulerOverlayController {
 			}px) rotate(${this.pose.angleDeg}deg)`,
 		});
 
-		this.dialBtn.setText(`${formatAngle(this.pose.angleDeg)}°`);
+		this.dialBtn.setText(`${formatDisplayAngle(this.pose.angleDeg, this.settings.angleMode)}°`);
 		this.dialBtn.setCssProps({
-			transform: `rotate(${-this.pose.angleDeg}deg)`,
+			transform: `translate(-50%, -50%) rotate(${-this.pose.angleDeg}deg)`,
 		});
 		this.dialBtn.toggleClass("is-snapped", snapped);
 
@@ -887,6 +946,7 @@ class RulerOverlayController {
 			this.pose.cx = this.gestureStart.startPose.cx + (midNow.x - this.gestureStart.mid.x);
 			this.pose.cy = this.gestureStart.startPose.cy + (midNow.y - this.gestureStart.mid.y);
 			this.pose.angleDeg = snapped.angle;
+			this.wheelRawAngleDeg = snapped.angle;
 			this.updatePose(snapped.snapped);
 		}
 	}
@@ -1029,7 +1089,8 @@ class RulerOverlayController {
 				e.preventDefault();
 				e.stopPropagation();
 				const delta = e.deltaY > 0 ? 2 : -2;
-				const snapped = this.snapAngle(this.pose.angleDeg + delta);
+				this.wheelRawAngleDeg += delta;
+				const snapped = this.snapAngle(this.wheelRawAngleDeg);
 				this.pose.angleDeg = snapped.angle;
 				this.updatePose(snapped.snapped);
 			},
@@ -1084,8 +1145,35 @@ export default class ExcalidrawAppleRulerPlugin extends Plugin {
 	}
 
 	async loadSettings(): Promise<void> {
-		const loaded = (await this.loadData()) as Partial<AppleRulerSettings> | null;
-		this.settings = { ...DEFAULT_SETTINGS, ...(loaded ?? {}) };
+		const loaded = (await this.loadData()) as Partial<AppleRulerSettings> & {
+			unit?: string;
+			angleMode?: string;
+		} | null;
+		const merged: AppleRulerSettings = { ...DEFAULT_SETTINGS, ...(loaded ?? {}) };
+
+		// Migrate removed measurement units (cm / in) cleanly to Obsidian grid units
+		if (merged.unit !== "unit" && merged.unit !== "px") {
+			merged.unit = DEFAULT_SETTINGS.unit;
+		}
+
+		if (merged.angleMode !== "goniometric" && merged.angleMode !== "flat180") {
+			merged.angleMode = DEFAULT_SETTINGS.angleMode;
+		}
+
+		// Migrate v1.x angleSnapIncrement === 0 ("Off") to angleSnapEnabled = false
+		if (loaded && typeof loaded.angleSnapEnabled !== "boolean") {
+			if (loaded.angleSnapIncrement === 0) {
+				merged.angleSnapEnabled = false;
+				merged.angleSnapIncrement = DEFAULT_SETTINGS.angleSnapIncrement;
+			} else {
+				merged.angleSnapEnabled = true;
+			}
+		}
+
+		const validIncrement = sanitizeAngleSnapIncrement(Number(merged.angleSnapIncrement));
+		merged.angleSnapIncrement = validIncrement ?? DEFAULT_SETTINGS.angleSnapIncrement;
+
+		this.settings = merged;
 	}
 
 	async saveSettings(): Promise<void> {
@@ -1151,6 +1239,7 @@ export default class ExcalidrawAppleRulerPlugin extends Plugin {
 		btn.addEventListener("click", (e) => {
 			e.stopPropagation();
 			e.preventDefault();
+			btn.blur();
 			this.app.workspace.setActiveLeaf(leaf, { focus: true });
 			this.toggleRuler(leaf);
 		});
@@ -1163,6 +1252,7 @@ export default class ExcalidrawAppleRulerPlugin extends Plugin {
 		const isOpen = this.activeRuler !== null;
 		document.querySelectorAll<HTMLElement>(`.${TOOLBAR_BTN_CLASS}`).forEach((btn) => {
 			btn.toggleClass("is-active", isOpen);
+			btn.toggleClass("ToolIcon--checked", isOpen);
 			btn.setAttribute("aria-pressed", String(isOpen));
 		});
 	}
@@ -1246,25 +1336,49 @@ class AppleRulerSettingTab extends PluginSettingTab {
 							key: "unit",
 							defaultValue: DEFAULT_SETTINGS.unit,
 							options: {
-								unit: "Grid units (Unit)",
+								unit: "Obsidian grid (Unit)",
 								px: "Screen pixels (px)",
-								cm: "Centimeters (cm)",
-								in: "Inches (in)",
+							},
+						},
+					},
+					{
+						name: "Angle display mode",
+						desc: "Goniometric starts at 0° when horizontal (counter-clockwise positive, clockwise negative). Flat 180° starts at 180° when horizontal (0°–360° counter-clockwise).",
+						control: {
+							type: "dropdown",
+							key: "angleMode",
+							defaultValue: DEFAULT_SETTINGS.angleMode,
+							options: {
+								goniometric: "Goniometric (0° flat, CCW +, CW −)",
+								flat180: "Flat 180° (180° flat, 0°–360°)",
 							},
 						},
 					},
 					{
 						name: "Magnetic angle snap",
-						desc: "Snap to crisp angle increments while rotating with two fingers.",
+						desc: "Enable or disable snapping to angle increments while rotating the ruler.",
 						control: {
-							type: "dropdown",
+							type: "toggle",
+							key: "angleSnapEnabled",
+							defaultValue: DEFAULT_SETTINGS.angleSnapEnabled,
+						},
+					},
+					{
+						name: "Angle snap increment (degrees)",
+						desc: "Custom snap interval in degrees (e.g. 5, 10, 15, 22.5, 45).",
+						visible: () => this.plugin.settings.angleSnapEnabled,
+						control: {
+							type: "number",
 							key: "angleSnapIncrement",
-							defaultValue: String(DEFAULT_SETTINGS.angleSnapIncrement),
-							options: {
-								"0": "Off",
-								"5": "Every 5°",
-								"15": "Every 15°",
-								"45": "Every 45°",
+							defaultValue: DEFAULT_SETTINGS.angleSnapIncrement,
+							placeholder: "15",
+							min: 0.5,
+							max: 180,
+							step: "any",
+							validate: (value) => {
+								if (sanitizeAngleSnapIncrement(value) === null) {
+									return "Enter a value greater than 0 and up to 180 degrees.";
+								}
 							},
 						},
 					},
@@ -1324,8 +1438,12 @@ class AppleRulerSettingTab extends PluginSettingTab {
 				return this.plugin.settings.showInExcalidrawToolbar;
 			case "unit":
 				return this.plugin.settings.unit;
+			case "angleMode":
+				return this.plugin.settings.angleMode;
+			case "angleSnapEnabled":
+				return this.plugin.settings.angleSnapEnabled;
 			case "angleSnapIncrement":
-				return String(this.plugin.settings.angleSnapIncrement);
+				return this.plugin.settings.angleSnapIncrement;
 			case "edgeSnapDistance":
 				return this.plugin.settings.edgeSnapDistance;
 			case "penOnlyDraw":
@@ -1345,13 +1463,29 @@ class AppleRulerSettingTab extends PluginSettingTab {
 				this.plugin.settings.showInExcalidrawToolbar = Boolean(value);
 				break;
 			case "unit":
-				if (value === "unit" || value === "px" || value === "cm" || value === "in") {
+				if (value === "unit" || value === "px") {
 					this.plugin.settings.unit = value;
 				}
 				break;
-			case "angleSnapIncrement":
-				this.plugin.settings.angleSnapIncrement = Number(value);
+			case "angleMode":
+				if (value === "goniometric" || value === "flat180") {
+					this.plugin.settings.angleMode = value;
+				}
 				break;
+			case "angleSnapEnabled":
+				this.plugin.settings.angleSnapEnabled = Boolean(value);
+				await this.plugin.saveSettings();
+				if (typeof this.update === "function") {
+					this.update();
+				}
+				return;
+			case "angleSnapIncrement": {
+				const parsed = sanitizeAngleSnapIncrement(Number(value));
+				if (parsed !== null) {
+					this.plugin.settings.angleSnapIncrement = parsed;
+				}
+				break;
+			}
 			case "edgeSnapDistance":
 				this.plugin.settings.edgeSnapDistance = Number(value);
 				break;
@@ -1402,10 +1536,8 @@ class AppleRulerSettingTab extends PluginSettingTab {
 			)
 			.addDropdown((dropdown) =>
 				dropdown
-					.addOption("unit", "Grid units (Unit)")
+					.addOption("unit", "Obsidian grid (Unit)")
 					.addOption("px", "Screen pixels (px)")
-					.addOption("cm", "Centimeters (cm)")
-					.addOption("in", "Inches (in)")
 					.setValue(this.plugin.settings.unit)
 					.onChange(async (value) => {
 						this.plugin.settings.unit = value as RulerUnit;
@@ -1414,20 +1546,57 @@ class AppleRulerSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Magnetic angle snap")
-			.setDesc("Snap to crisp angle increments while rotating with two fingers.")
+			.setName("Angle display mode")
+			.setDesc(
+				"Goniometric starts at 0° when horizontal (counter-clockwise positive, clockwise negative). Flat 180° starts at 180° when horizontal (0°–360° counter-clockwise)."
+			)
 			.addDropdown((dropdown) =>
 				dropdown
-					.addOption("0", "Off")
-					.addOption("5", "Every 5°")
-					.addOption("15", "Every 15°")
-					.addOption("45", "Every 45°")
-					.setValue(String(this.plugin.settings.angleSnapIncrement))
+					.addOption("goniometric", "Goniometric (0° flat, CCW +, CW −)")
+					.addOption("flat180", "Flat 180° (180° flat, 0°–360°)")
+					.setValue(this.plugin.settings.angleMode)
 					.onChange(async (value) => {
-						this.plugin.settings.angleSnapIncrement = Number(value);
+						this.plugin.settings.angleMode = value as AngleDisplayMode;
 						await this.plugin.saveSettings();
 					})
 			);
+
+		new Setting(containerEl)
+			.setName("Magnetic angle snap")
+			.setDesc("Enable or disable snapping to angle increments while rotating the ruler.")
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.angleSnapEnabled)
+					.onChange(async (value) => {
+						this.plugin.settings.angleSnapEnabled = value;
+						await this.plugin.saveSettings();
+						this.display();
+					})
+			);
+
+		if (this.plugin.settings.angleSnapEnabled) {
+			new Setting(containerEl)
+				.setName("Angle snap increment (degrees)")
+				.setDesc("Custom snap interval in degrees (e.g. 5, 10, 15, 22.5, 45).")
+				.addText((text) => {
+					text.inputEl.type = "number";
+					text.inputEl.min = "0.5";
+					text.inputEl.max = "180";
+					text.inputEl.step = "any";
+					text
+						.setPlaceholder("15")
+						.setValue(String(this.plugin.settings.angleSnapIncrement))
+						.onChange(async (raw) => {
+							const normalized = raw.trim().replace(",", ".");
+							if (!normalized) return;
+							const parsed = sanitizeAngleSnapIncrement(Number(normalized));
+							if (parsed !== null) {
+								this.plugin.settings.angleSnapIncrement = parsed;
+								await this.plugin.saveSettings();
+							}
+						});
+				});
+		}
 
 		new Setting(containerEl)
 			.setName("Apple Pencil edge snap distance")

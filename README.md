@@ -6,12 +6,16 @@ Floating Apple Notes-style ruler for Excalidraw canvases with multi-touch rotati
 
 - **Toolbar button right next to the Pen tool** in Excalidraw's floating toolbar (plus ribbon icon and command palette support).
 - **Apple Notes-style translucent ruler** floating directly above your Excalidraw canvas.
-- **Tap the angle dial to choose any exact angle** (quick presets 0°, 15°, 30°, 45°, 60°, 75°, 90°, -15°, -30°, -45° or custom numeric degrees).
+- **Tap the angle dial to choose any exact angle** (quick presets or custom numeric degrees; values above 360° automatically wrap modulo 360°, e.g. `400°` → `40°`).
+- **Two angle display modes** in settings:
+  - **Goniometric (default)**: horizontal is `0°`, counter-clockwise rotation increases positively, clockwise rotation goes negative.
+  - **Flat 180°**: horizontal is `180°` on a `0°–360°` circle (counter-clockwise increases toward `270°` / `360°`, clockwise decreases toward `90°` / `0°`).
+- **Customizable angle snapping**: enable or disable magnetic angle snap in settings, or set any custom snap increment in degrees.
 - **Native iPadOS multi-touch & Apple Pencil separation with pinch-zoom lock**:
   - **1 finger** on the ruler drags it smoothly without panning Excalidraw underneath.
   - **2 fingers** on the ruler rotate and translate around the midpoint without triggering accidental canvas or Safari pinch-to-zoom.
   - **Apple Pencil** near the top or bottom edge snaps straight onto the ruler edge, displays live segment length, and commits a true vector Excalidraw line matching your active stroke color, width, style, and opacity.
-- **Excalidraw grid-native measurement (`Unit`) by default**: tick marks and live line lengths default to **`Unit`**, where `1 Unit` equals one small square of Obsidian Excalidraw's grid and automatically scales as you zoom in or out. You can also switch to **Screen pixels (`px`)**, **Centimeters (`cm`)**, or **Inches (`in`)** in settings.
+- **Excalidraw grid-native measurement (`Unit`) by default**: tick marks and live line lengths default to **`Unit`**, where `1 Unit` equals one small square of Obsidian Excalidraw's grid and automatically scales as you zoom in or out. You can also switch to **Screen pixels (`px`)** in settings.
 - **Desktop support**: drag to move, scroll wheel over the ruler to rotate.
 - **Light & dark themes**: adapts automatically to your Excalidraw and vault theme.
 
@@ -21,8 +25,6 @@ By default, the ruler uses **`Unit`** as its measurement scale:
 
 - **`Unit` (default)**: `1 Unit` corresponds to **one small square of Obsidian Excalidraw's grid** (matching your Excalidraw `gridSize`, 20 scene px by default, with major ticks aligned to the larger grid squares). Tick spacing and live length readouts stay consistent with the Excalidraw canvas at any zoom level.
 - **Screen pixels (`px`)**: fixed CSS pixels on screen.
-- **Centimeters (`cm`)**: physical centimeter scale on screen.
-- **Inches (`in`)**: physical inch scale on screen.
 
 You can change the active unit at any time in **Settings → Excalidraw Apple Pencil Ruler → Measurement unit**.
 

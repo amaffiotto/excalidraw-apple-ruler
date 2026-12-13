@@ -101,24 +101,32 @@
 	pointer-events: none;
 }
 
-.excalidraw-apple-ruler-dial {
+.excalidraw-apple-ruler-host button.excalidraw-apple-ruler-dial {
 	position: absolute;
 	left: 50%;
 	top: 50%;
 	z-index: 2;
-	width: 46px;
-	height: 46px;
-	margin-left: -23px;
-	margin-top: -23px;
+	width: 48px;
+	height: 48px;
+	min-width: 48px;
+	min-height: 48px;
+	margin: 0;
 	padding: 0;
+	box-sizing: border-box;
 	border-radius: 9999px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	text-align: center;
+	line-height: 1;
+	white-space: nowrap;
+	letter-spacing: -0.02em;
 	font-family: var(--font-monospace);
 	font-size: 12px;
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
+	transform: translate(-50%, -50%);
+	transform-origin: 50% 50%;
 	pointer-events: auto;
 	touch-action: manipulation;
 	-webkit-tap-highlight-color: transparent;
@@ -126,10 +134,11 @@
 	background: var(--background-primary);
 	color: var(--text-normal);
 	border: 1px solid var(--background-modifier-border);
+	box-shadow: none;
 	transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
-.excalidraw-apple-ruler-dial.is-snapped {
+.excalidraw-apple-ruler-host button.excalidraw-apple-ruler-dial.is-snapped {
 	background: var(--interactive-accent);
 	color: var(--text-on-accent);
 	border-color: var(--interactive-accent);
@@ -161,15 +170,22 @@
 	margin-bottom: 8px;
 }
 
-.excalidraw-apple-ruler-popover-close {
+.excalidraw-apple-ruler-host button.excalidraw-apple-ruler-popover-close {
 	width: 30px;
 	height: 30px;
+	min-width: 30px;
+	min-height: 30px;
 	padding: 0;
 	border: none;
 	border-radius: 6px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 1;
 	background: transparent;
 	color: var(--text-muted);
 	font-size: 18px;
+	box-shadow: none;
 	touch-action: manipulation;
 	-webkit-tap-highlight-color: transparent;
 	cursor: pointer;
@@ -182,22 +198,27 @@
 	margin-bottom: 8px;
 }
 
-.excalidraw-apple-ruler-angle-preset {
+.excalidraw-apple-ruler-host button.excalidraw-apple-ruler-angle-preset {
 	min-height: 36px;
-	padding: 0 4px;
+	padding: 0 2px;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: 6px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 1;
 	background: var(--background-secondary);
 	color: var(--text-normal);
 	font-family: var(--font-monospace);
 	font-size: 12px;
 	font-variant-numeric: tabular-nums;
+	box-shadow: none;
 	touch-action: manipulation;
 	-webkit-tap-highlight-color: transparent;
 	cursor: pointer;
 }
 
-.excalidraw-apple-ruler-angle-preset.is-active {
+.excalidraw-apple-ruler-host button.excalidraw-apple-ruler-angle-preset.is-active {
 	background: var(--interactive-accent);
 	color: var(--text-on-accent);
 	border-color: var(--interactive-accent);
@@ -239,15 +260,64 @@
 }
 
 /* Excalidraw Toolbar Button (docked right next to Freedraw Pen) */
-.excalidraw-apple-ruler-toolbar-btn {
+.excalidraw .ToolIcon.ToolIcon_type_button.excalidraw-apple-ruler-toolbar-btn,
+.excalidraw .ToolIcon.excalidraw-apple-ruler-toolbar-btn {
 	cursor: pointer;
+	background-color: transparent;
+	border: none;
+	box-shadow: none;
+	padding: 0;
+	margin: 0;
+	color: var(--icon-fill-color, var(--text-normal));
+}
+
+.excalidraw .ToolIcon.excalidraw-apple-ruler-toolbar-btn:focus,
+.excalidraw .ToolIcon.excalidraw-apple-ruler-toolbar-btn:focus-visible {
+	outline: none;
+	box-shadow: none;
+}
+
+.excalidraw .ToolIcon.excalidraw-apple-ruler-toolbar-btn .ToolIcon__icon {
+	background-color: transparent;
+	border-radius: var(--border-radius-lg, 0.5rem);
+	color: var(--icon-fill-color, var(--text-normal));
+}
+
+.excalidraw .ToolIcon.excalidraw-apple-ruler-toolbar-btn .ToolIcon__icon svg {
+	color: var(--icon-fill-color, currentColor);
+}
+
+.excalidraw .ToolIcon.excalidraw-apple-ruler-toolbar-btn:hover .ToolIcon__icon {
+	background-color: var(
+		--button-hover-bg,
+		var(--color-surface-high, var(--background-modifier-hover))
+	);
 }
 
 .excalidraw .ToolIcon.ToolIcon_type_button.excalidraw-apple-ruler-toolbar-btn.is-active,
 .excalidraw .ToolIcon.excalidraw-apple-ruler-toolbar-btn.is-active {
-	background-color: var(--interactive-accent);
-	color: var(--text-on-accent);
-	border-radius: var(--radius-s, 6px);
+	background-color: transparent;
+	box-shadow: none;
+}
+
+.excalidraw .ToolIcon.ToolIcon_type_button.excalidraw-apple-ruler-toolbar-btn.is-active .ToolIcon__icon,
+.excalidraw .ToolIcon.excalidraw-apple-ruler-toolbar-btn.is-active .ToolIcon__icon {
+	background-color: var(
+		--color-surface-primary-container,
+		var(--button-selected-bg, var(--background-modifier-active-hover))
+	);
+	color: var(
+		--color-on-primary-container,
+		var(--icon-fill-color, var(--text-normal))
+	);
+}
+
+.excalidraw .ToolIcon.ToolIcon_type_button.excalidraw-apple-ruler-toolbar-btn.is-active .ToolIcon__icon svg,
+.excalidraw .ToolIcon.excalidraw-apple-ruler-toolbar-btn.is-active .ToolIcon__icon svg {
+	color: var(
+		--color-on-primary-container,
+		var(--icon-fill-color, var(--text-normal))
+	);
 }
 
 .excalidraw-apple-ruler-quickbar {
